@@ -32,6 +32,13 @@ import { SyncLogWriter, withDeviceTag } from "./sync/SyncLog";
 import { EventFeed } from "./gcal/EventFeed";
 import { GcalReadApi } from "./api/PublicApi";
 
+/**
+ * run 이 끝날 때마다 `app.workspace` 로 내보내는 이벤트. 인자 `{ settled, trigger }`.
+ * settled = 엔진이 아무것도 미루지 않고 끝남(VaultGuard 가 Sync 뒤처짐을 못 봄 + 콜드 스타트 지남).
+ * 받는 곳: quick-add-button 의 캡처 처리 — 볼트가 최신이 된 뒤에 공유 노트에 쓰려고.
+ */
+export const RUN_DONE_EVENT = "tasks-gcal-sync:run-done";
+
 interface PluginData {
   settings: PluginSettings;
   state?: PersistedState; // 구버전 호환: 예전엔 여기 state가 내장됨(현재는 state.json으로 분리)
@@ -309,8 +316,13 @@ export default class TasksGcalSyncPlugin extends Plugin {
     }
     this.syncing = true;
     this.statusBar.setText("GCal ⟳");
+    // run 이 끝났음을 다른 플러그인에 알린다(아래 finally). settled = 미룬 것 없이 끝남 —
+    // 콜드 스타트·볼트 뒤처짐으로 미뤘다면 볼트가 아직 덜 받은 상태일 수 있다.
+    // quick-add-button 이 이걸 기다렸다가 캡처 파일을 공유 노트에 넣는다.
+    let settled = false;
     try {
       const r = await this.engine.run(opts);
+      settled = !r.retryAfterMs;
       this.lastResult = r;
       this.lastFatal = null;
       // **자동 run 은 피드를 건드리지 않는다**(v0.7.3). 피드는 `tgsTaskId` 가 **없는**
@@ -370,6 +382,7 @@ export default class TasksGcalSyncPlugin extends Plugin {
     } finally {
       this.syncing = false;
       this.lastSyncAt = Date.now(); // 최소 간격은 "완료" 시각 기준 (실패해도 연타 방지)
+      this.app.workspace.trigger(RUN_DONE_EVENT, { settled, trigger: opts.trigger ?? "수동" });
     }
   }
 

@@ -14,7 +14,7 @@
  * 스텁 우회: tests/obsidian-stub.ts 의 addStatusBarItem 은 `setAttr` 만 있고 main.ts 가
  * 부르는 `setAttribute` 가 없다 → 인스턴스에서 addStatusBarItem 을 덮어 보강한다.
  */
-import TasksGcalSyncPlugin from "../src/main";
+import TasksGcalSyncPlugin, { RUN_DONE_EVENT as RUN_DONE } from "../src/main";
 import { DEFAULT_SETTINGS } from "../src/settings/Settings";
 import { SyncResult } from "../src/sync/SyncEngine";
 import { Plugin, TFile, noticeLog } from "./obsidian-stub";
@@ -108,6 +108,8 @@ interface Harness {
   wsOn: Record<string, (...a: any[]) => any>;
   layoutReady: (() => void)[];
   opened: any[];
+  /** app.workspace.trigger 로 내보낸 이벤트 [이름, 인자] */
+  fired: [string, any][];
 }
 
 function makeHarness(o: HarnessOpts = {}): Harness {
@@ -121,6 +123,7 @@ function makeHarness(o: HarnessOpts = {}): Harness {
   const wsOn: Record<string, (...a: any[]) => any> = {};
   const layoutReady: (() => void)[] = [];
   const opened: any[] = [];
+  const fired: [string, any][] = [];
   const indexed = new Set(o.indexed ?? []);
   const app: any = {
     vault: {
@@ -159,6 +162,9 @@ function makeHarness(o: HarnessOpts = {}): Harness {
       getLeaf(newLeaf: boolean) {
         return { openFile: async (f: any) => void opened.push([newLeaf, f.path]) };
       },
+      trigger(name: string, arg: any) {
+        fired.push([name, arg]);
+      },
     },
     metadataCache: { on: () => ({}), getFileCache: () => null },
     loadLocalStorage: (k: string) => (ls.has(k) ? ls.get(k) : null),
@@ -185,7 +191,7 @@ function makeHarness(o: HarnessOpts = {}): Harness {
     item.setAttribute = (k: string, v: string) => void (item.attrs[k] = v);
     return item;
   };
-  return { plugin, app, ls, files, calls, vaultOn, wsOn, layoutReady, opened };
+  return { plugin, app, ls, files, calls, vaultOn, wsOn, layoutReady, opened, fired };
 }
 
 function reset(): void {
@@ -849,6 +855,7 @@ async function main(): Promise<void> {
     await p.runSync(true);
     eq(noticeLog.length, 1, "미인증 + silent → Notice 없음");
     eq([s.engineCalls.length, p.statusBar.text, p.lastSyncAt], [0, "GCal —", 0], "미인증: 엔진·상태바·lastSyncAt 그대로(finally 밖)");
+    eq(h.fired, [], "미인증: run-done 안 냄(finally 밖)");
     s.setAuthed(true);
 
     // 재진입
@@ -935,6 +942,8 @@ async function main(): Promise<void> {
     s.setRun(async () => result({ retryAfterMs: 12_345 }));
     await p.runSync(true, { trigger: "편집 자동" });
     eq(shape(), ["timeout:12345"], "retryAfterMs → 그 지연으로 후속 예약");
+    eq(h.fired.pop(), [RUN_DONE, { settled: false, trigger: "편집 자동" }], "run-done: 미룬 게 있으면 settled=false");
+    eq(h.fired.at(-1), [RUN_DONE, { settled: true, trigger: "편집 자동" }], "run-done: 미룬 게 없으면 settled=true");
     timers.clear();
     p.followUpTimer = null;
 
@@ -968,6 +977,7 @@ async function main(): Promise<void> {
     eq(noticeLog, ["동기화 실패: boom"], "예외 Notice");
     eq([p.statusBar.text, p.syncing, p.lastSyncAt], ["GCal ⚠ 12:00", false, FIXED_NOW + 7_000], "예외: ⚠ · finally 에서 lastSyncAt");
     eq(s.feedCalls, [], "예외면 manual 이어도 피드 갱신 안 함");
+    eq(h.fired.at(-1), [RUN_DONE, { settled: false, trigger: "편집 자동" }], "run-done: 예외여도 finally 에서 settled=false 로 낸다");
     ok(String(p.statusBar.attrs["aria-label"]).includes("\n⚠ 동기화 실패: boom\n"), "aria-label 에 치명 실패");
     await p.runSync(true, { trigger: "t" }); // 여전히 throw
     s.setRun(async () => result());
