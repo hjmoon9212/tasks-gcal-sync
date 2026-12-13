@@ -57,7 +57,7 @@ function excluded(path: string, s: PluginSettings): boolean {
 /**
  * Inbox 에 올릴 줄인가 — **기능이 켜졌는지는 보지 않는다**(미리보기가 켜기 전에 쓴다).
  *
- *  - 미완료(`[ ]` 등). 완료(`[x]`)·취소(`[-]`)는 아니다.
+ *  - 미완료(`[ ]` 등). 완료(`[x]`)·취소(`[-]`)·북마크(`[b]`)는 아니다.
  *  - 줄에 📅 가 **아예 없다.** 형식이 깨진 📅 는 사람이 날짜를 적으려던 것이라 Inbox 가 아니다.
  *  - 제외 폴더(기본 `Template/`) 밖.
  *  - 제목이 있다 — `- [ ] #task` 만 있는 자리표시 줄은 제목 없는 이벤트가 된다.
@@ -66,6 +66,8 @@ function excluded(path: string, s: PluginSettings): boolean {
 export function inboxCandidate(t: VaultTask, s: PluginSettings): boolean {
   if (t.checked) return false;
   if (t.statusChar === "-") return false;
+  // `[b]` 북마크 — 할 일이 아니라 참고 표시다(gcal-calendar-view 도 bookmark 로 따로 그린다)
+  if (t.statusChar === "b") return false;
   if (t.raw.includes(DUE_EMOJI)) return false;
   if (excluded(t.path, s)) return false;
   return titleBase(t) !== "";

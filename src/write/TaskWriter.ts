@@ -42,12 +42,16 @@ export class TaskWriter {
     let updated = "";
     await this.app.vault.process(file, (data) => {
       const lines = data.split("\n");
-      const current = lines[task.line];
+      const line = lines[task.line];
+      // CRLF 노트: raw 는 \r 없이 들고 있다(TaskRepository) — 비교는 \r 를 떼고, 쓸 때는 되붙여
+      // 그 줄의 줄끝을 바꾸지 않는다(한 파일에 LF·CRLF 가 섞이지 않게).
+      const cr = line !== undefined && line.endsWith("\r");
+      const current = cr ? line.slice(0, -1) : line;
       if (current !== task.raw) {
         throw new TaskLineDriftError(task.path, task.line);
       }
       updated = transform(current);
-      lines[task.line] = updated;
+      lines[task.line] = cr ? updated + "\r" : updated;
       return lines.join("\n");
     });
     task.raw = updated; // 캐시 동기화

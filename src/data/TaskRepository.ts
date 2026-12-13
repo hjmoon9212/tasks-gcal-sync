@@ -57,8 +57,12 @@ export class TaskRepository {
         if (li.task === undefined) continue;
         if (!lines) lines = (await this.app.vault.cachedRead(file)).split("\n");
         const lineNo = li.position.start.line;
-        const raw = lines[lineNo];
-        if (raw === undefined) continue;
+        const line = lines[lineNo];
+        if (line === undefined) continue;
+        // CRLF 노트: split("\n") 뒤 줄 끝에 \r 가 남아 TASK_LINE_RE(`(.*)$`)가 매치하지 않았다 —
+        // 그 노트의 task 가 📅 가 있어도 통째로 안 보였다(2026-12-14 ob_Moon 52줄 실측). raw 는 \r 없이
+        // 들고, 쓸 때 TaskWriter.apply 가 그 줄의 원래 줄끝을 되붙인다.
+        const raw = line.endsWith("\r") ? line.slice(0, -1) : line;
         const parsed = parseTaskLine(raw, filter);
         if (!parsed) continue;
         out.push({ ...parsed, path: file.path, line: lineNo, raw });

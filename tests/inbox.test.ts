@@ -90,6 +90,8 @@ function vt(raw: string, path = "note.md", line = 0): VaultTask {
   ok(!inboxCandidate(vt("- [ ] #task 깨진 📅 2026-02-31"), s), "깨진 📅 도 날짜를 적으려던 것 → 아님");
   ok(!inboxCandidate(vt("- [x] #task 끝남"), s), "완료 → 아님");
   ok(!inboxCandidate(vt("- [-] #task 취소"), s), "취소 → 아님");
+  ok(!inboxCandidate(vt("- [b] #task 북마크"), s), "북마크 → 아님");
+  ok(inboxCandidate(vt("- [/] #task 진행 중"), s), "진행 중 [/] → 올림");
   ok(!inboxCandidate(vt("- [ ] #task"), s), "제목 없음 → 아님");
   ok(!inboxCandidate(vt("- [ ] #task #gcal/Growth"), s), "라우팅 태그만 → 제목 없음");
   ok(!inboxCandidate(vt("- [ ] #task 템플릿", "Template/Milestone.md"), s), "Template/ 제외");

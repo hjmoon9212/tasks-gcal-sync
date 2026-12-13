@@ -449,17 +449,26 @@ const withLine = (i: number, s: string) => {
     );
   }
 
-  // ── CRLF 파일: split("\n") 이라 줄 끝 \r 가 raw 에 남는다. 추가형 재작성은 /\s+$/ 로 \r 를 지운다
+  // ── CRLF 파일(0.14.1~): raw 는 \r 없이(TaskRepository) — 쓰기는 \r 를 떼고 비교하고 되붙인다
   {
     const doc = "# x\r\n- [ ] #task 일 📅 2026-08-06\r\n끝";
     const e = env({ "crlf.md": doc });
-    const raw = doc.split("\n")[1];
-    eq(parseTaskLine(raw, F), null, "CRLF raw does not parse (. excludes \\r)");
-    const t: any = { path: "crlf.md", line: 1, raw };
+    const raw = "- [ ] #task 일 📅 2026-08-06";
+    const t: any = { ...parseTaskLine(raw, F)!, path: "crlf.md", line: 1, raw };
     const r = await e.writer.ensureId(t, "ID0001");
-    eq(r, "- [ ] #task 일 📅 2026-08-06 🆔 ID0001", "CRLF ensureId: \\r stripped");
-    eq(e.store["crlf.md"], "# x\r\n- [ ] #task 일 📅 2026-08-06 🆔 ID0001\n끝", "CRLF ensureId: mixed line endings");
-    eq(t.id, "ID0001", "CRLF ensureId: result (no \\r) parses → id");
+    eq(r, "- [ ] #task 일 📅 2026-08-06 🆔 ID0001", "CRLF ensureId: returned line has no \\r");
+    eq(e.store["crlf.md"], "# x\r\n- [ ] #task 일 📅 2026-08-06 🆔 ID0001\r\n끝", "CRLF ensureId: line ending kept");
+    eq(t.id, "ID0001", "CRLF ensureId: parsed id");
+    await e.writer.setDue(t, "2026-08-07");
+    eq(e.store["crlf.md"], "# x\r\n- [ ] #task 일 📅 2026-08-07 🆔 ID0001\r\n끝", "CRLF second write: still CRLF, no drift");
+  }
+  // 마지막 줄(줄끝 없음)은 그대로 둔다
+  {
+    const e = env({ "crlf2.md": "# x\r\n- [ ] #task 끝줄" });
+    const raw = "- [ ] #task 끝줄";
+    const t: any = { ...parseTaskLine(raw, F)!, path: "crlf2.md", line: 1, raw };
+    await e.writer.ensureId(t, "ID0002");
+    eq(e.store["crlf2.md"], "# x\r\n- [ ] #task 끝줄 🆔 ID0002", "CRLF file, last line without terminator");
   }
 
   done();

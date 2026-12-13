@@ -122,7 +122,7 @@ const fixtures: Record<string, Fixture> = {
       ],
     },
   },
-  // CRLF: 줄 끝 \r 때문에 TASK_LINE_RE 가 매치하지 않는다 → 읽기는 하지만 0건
+  // CRLF(0.14.1~): 줄 끝 \r 를 떼고 읽는다 → raw 에 \r 없음
   "l.md": {
     content: "- [ ] #task 윈도우 줄바꿈 📅 2026-08-06\r\n- [ ] #task 둘째\r\n",
     cache: {
@@ -147,8 +147,17 @@ const fixtures: Record<string, Fixture> = {
 
     eq(
       tasks.map((t) => `${t.path}:${t.line}`),
-      ["a.md:1", "a.md:4", "a.md:5", "c.md:1", "e.md:0", "j.md:0", "k.md:0"],
+      ["a.md:1", "a.md:4", "a.md:5", "c.md:1", "e.md:0", "j.md:0", "k.md:0", "l.md:0", "l.md:1"],
       "#task: produced task locations (listItems order)"
+    );
+    const crlf = tasks.filter((t) => t.path === "l.md");
+    eq(
+      crlf.map((t) => [t.raw, t.due ?? null, t.title]),
+      [
+        ["- [ ] #task 윈도우 줄바꿈 📅 2026-08-06", "2026-08-06", "윈도우 줄바꿈"],
+        ["- [ ] #task 둘째", null, "둘째"],
+      ],
+      "CRLF: \\r stripped from raw, fields parsed"
     );
 
     eq(
@@ -242,7 +251,7 @@ const fixtures: Record<string, Fixture> = {
     );
     eq(
       tasks.map((t) => `${t.path}:${t.line}`),
-      ["a.md:1", "a.md:2", "a.md:4", "a.md:5", "b.md:0", "c.md:1", "d.md:3", "e.md:0", "f.md:0", "j.md:0", "k.md:0"],
+      ["a.md:1", "a.md:2", "a.md:4", "a.md:5", "b.md:0", "c.md:1", "d.md:3", "e.md:0", "f.md:0", "j.md:0", "k.md:0", "l.md:0", "l.md:1"],
       "empty filter: task locations"
     );
     eq(tasks[1].checked, true, "empty filter: plain checkbox parsed, checked");
