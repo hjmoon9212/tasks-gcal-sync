@@ -13,6 +13,7 @@ export type SkipKind =
   | "hold-due-invalid" // 📅 유실, 그러나 지우기엔 이른 상태
   | "hold-unschedule" // 이벤트 삭제됨, 그러나 미일정화하기엔 이른 상태
   | "hold-conflict" // 값이 갈렸으나 볼트가 정착 전 → 충돌 해결 보류
+  | "hold-move-check" // 이벤트가 사라졌지만 옮겨진 것일 수 있다 → 유예 동안 📅 유지(0.14.0)
   | "cold-start-create" // 콜드 스타트라 새 이벤트를 안 만듦
   | "unsettled-create" // 볼트가 아직 정착 전이라 새 🆔·이벤트를 안 만듦
   | "ensure-id-failed" // 🆔 쓰기 실패(줄이 그 사이 바뀜 등)

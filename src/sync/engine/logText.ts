@@ -133,7 +133,7 @@ export function revertObservedDetail(sec: number, pulledLine: string | undefined
 /** 새 이벤트 생성. */
 export function createDetail(t: VaultTask, idWasNew: boolean): string {
   return (
-    `due=${t.due}` +
+    (t.inbox ? `📥 Inbox(📅 없음 → 오늘 ${t.due}에 둠)` : `due=${t.due}`) +
     (spanStart(t) !== t.due ? ` start=${spanStart(t)}` : "") +
     (taskTime(t) ? ` time=${taskTime(t)}` : " (종일)") +
     (t.checked ? " done=완료" : "") +

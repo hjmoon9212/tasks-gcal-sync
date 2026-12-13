@@ -191,7 +191,24 @@ export type SkipReason =
   | "hold-task-gone"
   | "hold-due-invalid"
   | "hold-unschedule"
-  | "hold-conflict";
+  | "hold-conflict"
+  | "hold-move-check";
+
+/**
+ * 원격 관측에 기대는 보류 — 다음 run 에 그 관측을 되살려야 한다(record.recheckRemote).
+ * 증분 pull 은 같은 이벤트를 두 번 주지 않기 때문이다. → reconcileRecords § 보류한 원격 관측
+ */
+export const RECHECK_REMOTE_HOLDS: ReadonlySet<SkipReason> = new Set<SkipReason>([
+  "hold-conflict",
+  "hold-unschedule",
+  "hold-move-check",
+]);
+
+/** 시간이 지나면 저절로 풀리는 보류 — 로그에 HOLD 로 적는다(나머지는 영영 손대지 않는 SKIP). */
+export const RETRYING_HOLDS: ReadonlySet<SkipReason> = new Set<SkipReason>([
+  "hold-conflict",
+  "hold-move-check",
+]);
 
 /** 노트에 반영할 쓰기들. 실행 순서는 due → start → time → title(applyMerge). 완료는 pull 하지 않는다(v0.4.0). */
 export interface PullOps {
@@ -272,6 +289,8 @@ export type ReconcilePlan =
       retryAfterMs?: number;
       /** 충돌 보류 시계를 시작하라는 지시(0.9.3). 상한 판정의 기준점이 된다. */
       conflictHeldSeen?: "set";
+      /** 삭제 관측 시계를 시작하라는 지시(0.14.0). hold-move-check 의 기준점이 된다. */
+      cancelSeen?: "set";
     }
   | { kind: "delete-event"; reason: "task-gone" | "due-invalid" }
   /** 이벤트만 정리하고 📅는 남긴다(완료 회차의 due는 기록이다 — 0.3.15). */
@@ -295,6 +314,17 @@ export interface DecideInput {
   force: boolean;
   /** 충돌 보류를 이 시간(ms) 넘게 끌면 그냥 해결한다(fail-open, 0.9.3). */
   conflictHoldMaxMs: number;
+  /**
+   * 이벤트 삭제를 **처음 본 뒤** 흐른 시간(ms). 처음 보는 삭제면 0(0.14.0).
+   * `cancelGraceMs` 와 함께 줄 때만 유예가 켜진다 — 둘 중 하나라도 없으면 옛 동작(즉시 미일정화).
+   */
+  cancelHeldForMs?: number;
+  /**
+   * 삭제를 미일정화로 확정하기 전 기다리는 시간(ms) — **옮겨진 것일 수 있다.**
+   * GCal 쪽(특히 Claude 커넥터)의 "다른 캘린더로 옮기기" 는 생성 + 삭제 두 번의 호출이라,
+   * 그 사이에 run 이 끼면 삭제만 먼저 보인다. 사본은 호출부가 찾고, 못 찾았을 때만 여기 온다.
+   */
+  cancelGraceMs?: number;
 }
 
 export function decideReconcile(i: DecideInput): ReconcilePlan {
@@ -328,6 +358,20 @@ export function decideReconcile(i: DecideInput): ReconcilePlan {
     // due가 지워졌다(2026-08-07). 완료 + 과거 due는 생성 루프의 inWindow에서 걸러지므로
     // record만 지워도 이벤트가 되살아나지 않는다.
     if (local.done) return { kind: "drop-record" };
+    // **옮겨진 것일 수 있다**(0.14.0). 호출부가 다른 캘린더에서 사본을 못 찾았을 때만 여기
+    // 온다 — 그래도 생성과 삭제 사이에 run 이 끼었을 수 있으니 유예 동안은 📅 를 지키고
+    // 다시 본다(recheckRemote 로 삭제를 재관측하며 사본을 또 찾는다).
+    if (i.cancelGraceMs !== undefined && i.cancelHeldForMs !== undefined) {
+      const left = i.cancelGraceMs - i.cancelHeldForMs;
+      if (left > 0) {
+        return {
+          kind: "skip",
+          reason: "hold-move-check",
+          retryAfterMs: left + 2_000,
+          cancelSeen: i.cancelHeldForMs === 0 ? "set" : undefined,
+        };
+      }
+    }
     return destructiveAllowed(g)
       ? { kind: "unschedule" }
       : { kind: "skip", reason: "hold-unschedule" };

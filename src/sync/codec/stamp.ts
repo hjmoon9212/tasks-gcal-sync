@@ -43,6 +43,28 @@ export function privateProps(ctx: CodecCtx, id: string, t: VaultTask): Record<st
 }
 
 /**
+ * **record 의 스냅샷으로** 만든 privateProps(0.14.0). GCal 쪽에서 새로 만들어 옮긴 사본에
+ * 표식을 다시 심을 때 쓴다 — 지금 노트 값이 아니라 **마지막 동기화 값**을 심어야, 그 사본을
+ * 만들면서 사람이 날짜·제목까지 바꿨는지를 다음 판정이 스냅샷과 대조해 그대로 잡는다.
+ */
+export function privatePropsFromRecord(
+  ctx: CodecCtx,
+  id: string,
+  rec: SyncRecord
+): Record<string, string> {
+  return {
+    tgsTaskId: id,
+    tgsSource: "tasks-gcal-sync",
+    tgsVault: ctx.vaultName(),
+    tgsDue: rec.due,
+    tgsStart: rec.start ?? rec.due,
+    tgsTime: rec.time ?? "",
+    tgsDone: rec.done ? "1" : "0",
+    tgsTitle: rec.title,
+  };
+}
+
+/**
  * 이 볼트가 만든 이벤트인가.
  *
  * 매핑키(tgsTaskId)는 볼트 안에서만 유일하다 — 볼트 두 개가 같은 캘린더를 쓰면

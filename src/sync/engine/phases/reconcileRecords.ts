@@ -5,9 +5,16 @@
  * SyncEngine.run() 에서 그대로 옮겼다(0.12.7).
  */
 import { taskWhere } from "../../../data/TaskRepository";
-import { decideReconcile, RunGuards } from "../../reconcile";
+import { decideReconcile, RECHECK_REMOTE_HOLDS, RETRYING_HOLDS, RunGuards } from "../../reconcile";
 import { remoteView, taskState } from "../../codec/stamp";
-import { BEHIND_RECHECK_MS, CONFLICT_HOLD_MAX_MS, REVERT_WINDOW_MS, UNCHECK_HOLD_MS } from "../constants";
+import {
+  BEHIND_RECHECK_MS,
+  CONFLICT_HOLD_MAX_MS,
+  MOVE_GRACE_MS,
+  REVERT_WINDOW_MS,
+  UNCHECK_HOLD_MS,
+} from "../constants";
+import { relinkMoved } from "./relinkMoved";
 import {
   calName,
   deleteDetail,
@@ -78,6 +85,46 @@ export async function reconcileRecords(
       else if (seen.ev) ev = seen.ev;
     }
 
+    // ── 사라진 이벤트: 지워진 것인가, 옮겨진 것인가 (0.14.0) ──
+    //
+    // GCal 에서 다른 캘린더로 옮기면 원래 캘린더에는 삭제로 보인다. 미일정화하기 전에 사본을
+    // 찾는다 → relinkMoved. 완료된 줄은 어차피 📅 를 지키므로(drop-record) 찾지 않는다.
+    // 원격·노트에 쓰는 일이라 콜드 스타트 · 모바일 읽기 전용 · 뒤처진 볼트에서는 하지 않는다 —
+    // 그 셋은 미일정화도 막으므로(destructiveAllowed) 기다려도 잃는 것이 없다.
+    let cancelHeldForMs: number | undefined;
+    if (
+      evCancelled &&
+      task &&
+      !task.checked &&
+      !ctx.dupIds.has(id) &&
+      !coldHold &&
+      !remoteReadOnly &&
+      !guards.for(id).holdWrites
+    ) {
+      const found = await relinkMoved(ctx, id, rec, task);
+      if (found.kind === "relinked") {
+        ev = found.ev;
+        evCancelled = false;
+      } else if (found.kind === "unknown") {
+        countSkip(result, "hold-move-check");
+        rec.recheckRemote = true; // 삭제는 다음 델타에 다시 안 온다 → 직접 재관측
+        mergeRetry(result, BEHIND_RECHECK_MS);
+        result.entries.push({
+          action: "HOLD",
+          id,
+          title: rec.title,
+          calendar: calName(ctx.settings, rec.calendarId),
+          eventId: rec.eventId,
+          where: taskWhere(task),
+          detail: `${SKIP_TEXT["hold-move-check"]} — ${found.why}`,
+        });
+        continue;
+      } else {
+        cancelHeldForMs =
+          rec.cancelSeenAt === undefined ? 0 : Date.now() - rec.cancelSeenAt;
+      }
+    }
+
     // ── 되돌림 의심 관측 ──
     //
     // pull 이 노트에 써넣은 줄이 **짧은 시간 안에 사라지는** 일을 2026-09-10 에 두 번
@@ -137,6 +184,8 @@ export async function reconcileRecords(
         // 사람이 누른 실행이면 충돌 보류를 우회한다 — "지금 맞춰라"가 곧 그 뜻이다.
         force: !!ctx.force,
         conflictHoldMaxMs: CONFLICT_HOLD_MAX_MS,
+        cancelHeldForMs,
+        cancelGraceMs: cancelHeldForMs === undefined ? undefined : MOVE_GRACE_MS,
       });
 
       if (plan.kind === "merge") {
@@ -173,12 +222,19 @@ export async function reconcileRecords(
           if (plan.conflictHeldSeen === "set") rec.conflictHeldAt = Date.now();
           // 원격 관측에 기대는 보류는 다음 run 에 그 관측을 되살려야 한다 — 증분 pull 은
           // 같은 이벤트를 두 번 주지 않는다. → 위 § 보류한 원격 관측
-          if (plan.reason === "hold-conflict" || plan.reason === "hold-unschedule") {
-            rec.recheckRemote = true;
+          if (RECHECK_REMOTE_HOLDS.has(plan.reason)) rec.recheckRemote = true;
+          if (plan.cancelSeen === "set" && rec.cancelSeenAt === undefined) {
+            rec.cancelSeenAt = Date.now();
+          }
+          if (plan.reason === "hold-move-check") {
+            const left = Math.round(
+              (MOVE_GRACE_MS - (cancelHeldForMs ?? 0)) / 1000
+            );
+            detail = `${detail} (확정까지 ${left}초)`;
           }
           result.entries.push({
             // 되돌아올 보류와 영영 손대지 않는 스킵은 사후 추적에서 다르게 읽힌다.
-            action: plan.reason === "hold-conflict" ? "HOLD" : "SKIP",
+            action: RETRYING_HOLDS.has(plan.reason) ? "HOLD" : "SKIP",
             id,
             title: rec.title,
             calendar: calName(ctx.settings, rec.calendarId),

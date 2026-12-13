@@ -1,6 +1,7 @@
 /** 설정 탭 § 2. 캘린더 라우팅 — 캘린더 목록 · 기본 캘린더 · 보정 규칙. SettingsTab.display() 에서 그대로 옮겼다(0.12.9). */
 import { Notice, Setting } from "obsidian";
 import { SectionCtx } from "../controls";
+import { inboxConflict } from "../../sync/inbox";
 
 export function renderRoutingSection(ctx: SectionCtx): void {
   const { containerEl, plugin, rerender } = ctx;
@@ -27,6 +28,7 @@ export function renderRoutingSection(ctx: SectionCtx): void {
             id: c.id,
             name: c.summary,
             color: c.backgroundColor,
+            ...(c.accessRole === "reader" || c.accessRole === "freeBusyReader" ? { readOnly: true } : {}),
           }));
           await plugin.saveAll();
           new Notice(`${cals.length}개 캘린더 로드됨`);
@@ -54,6 +56,41 @@ export function renderRoutingSection(ctx: SectionCtx): void {
         await plugin.saveAll();
       });
     });
+
+  // 📥 Inbox (0.14.0)
+  new Setting(containerEl)
+    .setName("📥 Inbox 캘린더")
+    .setDesc(
+      "📅 없는 미완료 task 를 이 캘린더의 오늘 날짜에 모아 둡니다. GCal 에서 날짜를 정하면 노트에 📅 가, " +
+        "다른 캘린더로 옮기면 #gcal/ 태그가 써집니다. 비워 두면 꺼짐. 켜기 전에 명령 「Inbox 미리보기」로 올라갈 목록을 확인하세요."
+    )
+    .addDropdown((d) => {
+      d.addOption("", "— 끔 —");
+      for (const c of cals) d.addOption(c.id, c.name);
+      d.setValue(s.inboxCalendarId);
+      d.onChange(async (v) => {
+        s.inboxCalendarId = v;
+        s.inboxCalendarName = cals.find((c) => c.id === v)?.name ?? "";
+        await plugin.saveAll();
+        const why = inboxConflict(s);
+        if (why) new Notice(`Inbox 캘린더가 ${why} → 꺼진 것으로 동작합니다. Inbox 전용 캘린더를 고르세요.`, 10000);
+      });
+    });
+  new Setting(containerEl)
+    .setName("Inbox 제외 폴더")
+    .setDesc("쉼표로 구분. 이 폴더 아래 줄은 Inbox 에 올리지 않습니다(📅 있는 task 는 상관없음). 기본: Template/")
+    .addText((t) =>
+      t
+        .setPlaceholder("Template/")
+        .setValue((s.inboxExcludeFolders ?? []).join(", "))
+        .onChange(async (v) => {
+          s.inboxExcludeFolders = v
+            .split(",")
+            .map((x) => x.trim())
+            .filter(Boolean);
+          await plugin.saveAll();
+        })
+    );
 
   // 보정 규칙 (선택)
   containerEl.createEl("h4", { text: "보정 규칙 (선택)" });

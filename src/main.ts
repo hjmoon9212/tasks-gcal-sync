@@ -31,6 +31,8 @@ import {
 import { SyncLogWriter, withDeviceTag } from "./sync/SyncLog";
 import { EventFeed } from "./gcal/EventFeed";
 import { GcalReadApi } from "./api/PublicApi";
+import { runInboxPreview } from "./plugin/inboxPreview";
+import { fmt } from "./sync/dates";
 
 /**
  * run 이 끝날 때마다 `app.workspace` 로 내보내는 이벤트. 인자 `{ settled, trigger }`.
@@ -501,6 +503,18 @@ export default class TasksGcalSyncPlugin extends Plugin {
 
   private nowHM(): string {
     return hm(new Date());
+  }
+
+  /** 「Inbox 미리보기」 — 켜기 전에 올라갈 줄을 노트 한 장으로 보여 준다. 노트·GCal 에 쓰지 않는다. */
+  async inboxPreview(): Promise<void> {
+    try {
+      const tasks = await this.repo.getTasks();
+      const d = new Date();
+      await runInboxPreview(this.app, tasks, this.settings, `${fmt(d)} ${hm(d)}`);
+    } catch (e: any) {
+      console.error("[tasks-gcal-sync] Inbox 미리보기 실패:", e);
+      new Notice("Inbox 미리보기 실패: " + (e?.message ?? e));
+    }
   }
 
   backfillIds(): Promise<void> {

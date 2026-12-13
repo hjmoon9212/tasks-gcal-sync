@@ -1,0 +1,157 @@
+{
+  "trace": [
+    [
+      "run",
+      {
+        "force": false,
+        "fullScan": false
+      }
+    ],
+    [
+      "client.listEvents",
+      "cal-1",
+      {
+        "singleEvents": "true",
+        "showDeleted": "false",
+        "maxResults": "2500",
+        "timeMin": "2024-08-06T12:00:00~local",
+        "timeMax": "2028-08-05T12:00:00~local"
+      }
+    ],
+    [
+      "client.listEvents",
+      "cal-growth",
+      {
+        "singleEvents": "true",
+        "showDeleted": "false",
+        "maxResults": "2500",
+        "timeMin": "2024-08-06T12:00:00~local",
+        "timeMax": "2028-08-05T12:00:00~local"
+      }
+    ],
+    [
+      "client.listEvents",
+      "cal-growth",
+      {
+        "singleEvents": "true",
+        "showDeleted": "true",
+        "maxResults": "2500",
+        "timeMin": "2026-07-07T12:00:00~local"
+      }
+    ],
+    [
+      "client.listEvents",
+      "cal-1",
+      {
+        "singleEvents": "true",
+        "showDeleted": "false",
+        "maxResults": "2500",
+        "updatedMin": "2026-08-03T12:00:00~local"
+      }
+    ],
+    [
+      "client.listEvents",
+      "cal-growth",
+      {
+        "singleEvents": "true",
+        "showDeleted": "false",
+        "maxResults": "2500",
+        "updatedMin": "2026-08-03T12:00:00~local"
+      }
+    ],
+    [
+      "client.listEvents",
+      "cal-inbox",
+      {
+        "singleEvents": "true",
+        "showDeleted": "false",
+        "maxResults": "2500",
+        "updatedMin": "2026-08-03T12:00:00~local"
+      }
+    ],
+    [
+      "writer.setRoutingTag",
+      {
+        "task": "A1",
+        "line": 0
+      },
+      null
+    ],
+    [
+      "client.patchEvent",
+      "cal-1",
+      "ev-copy",
+      {
+        "extendedProperties": {
+          "private": {
+            "tgsTaskId": "A1",
+            "tgsSource": "tasks-gcal-sync",
+            "tgsVault": "vault",
+            "tgsDue": "2026-08-06",
+            "tgsStart": "2026-08-06",
+            "tgsTime": "",
+            "tgsDone": "0",
+            "tgsTitle": "샘플"
+          }
+        }
+      },
+      null
+    ]
+  ],
+  "results": [
+    {
+      "created": 0,
+      "updated": 0,
+      "moved": 0,
+      "deleted": 0,
+      "pulled": 1,
+      "skipped": 0,
+      "skips": {},
+      "failures": [],
+      "entries": [
+        {
+          "action": "RELINK",
+          "id": "A1",
+          "title": "샘플",
+          "calendar": "Test",
+          "eventId": "ev-copy",
+          "where": "note.md:1",
+          "detail": "GCal 에서 다른 캘린더로 옮겨짐: Growth → Test (사본 회수 — 설명 🆔 매칭) · 표식 재삽입 · 노트: #gcal/ 뗌(기본 캘린더)"
+        }
+      ]
+    }
+  ],
+  "records": {
+    "A1": {
+      "eventId": "ev-copy",
+      "calendarId": "cal-1",
+      "due": "2026-08-06",
+      "start": "2026-08-06",
+      "done": false,
+      "title": "샘플",
+      "lastLine": "- [ ] #task 샘플 📅 2026-08-06 🆔 A1",
+      "lastWhere": "note.md:1",
+      "gcalUpdated": "9999",
+      "time": ""
+    }
+  },
+  "syncTokens": {
+    "cal-growth": "tok"
+  },
+  "lastFullScanAt": "<now+0>",
+  "tasks": [
+    {
+      "id": "A1",
+      "due": "2026-08-06",
+      "start": null,
+      "time": null,
+      "text": null,
+      "raw": "- [ ] #task 샘플 📅 2026-08-06 🆔 A1"
+    }
+  ],
+  "engine": {
+    "pullCycleDone": true,
+    "behindSince": null,
+    "settledSince": "<now-600000>"
+  }
+}

@@ -161,6 +161,45 @@
     "logPathLine": "실제 파일: Logs/GCal 동기화 로그.md (기기-test)"
   },
   {
+    "section": "2. 캘린더 라우팅 (#gcal/캘린더명)",
+    "setting": "📥 Inbox 캘린더",
+    "control": "0:dropdown",
+    "input": "cal-b",
+    "changed": {
+      "inboxCalendarId": "cal-b",
+      "inboxCalendarName": "Work"
+    },
+    "calls": [
+      [
+        "saveAll"
+      ]
+    ],
+    "notices": [
+      "Inbox 캘린더가 보정 규칙의 대상과 같음 → 꺼진 것으로 동작합니다. Inbox 전용 캘린더를 고르세요."
+    ],
+    "display": 0,
+    "logPathLine": "실제 파일: Logs/GCal 동기화 로그.md (기기-test)"
+  },
+  {
+    "section": "2. 캘린더 라우팅 (#gcal/캘린더명)",
+    "setting": "Inbox 제외 폴더",
+    "control": "0:text",
+    "input": "  7  ",
+    "changed": {
+      "inboxExcludeFolders": [
+        "7"
+      ]
+    },
+    "calls": [
+      [
+        "saveAll"
+      ]
+    ],
+    "notices": [],
+    "display": 0,
+    "logPathLine": "실제 파일: Logs/GCal 동기화 로그.md (기기-test)"
+  },
+  {
     "section": "보정 규칙 (선택)",
     "setting": "(이름 없음)",
     "control": "0:text",

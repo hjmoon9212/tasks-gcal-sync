@@ -16,6 +16,10 @@ installFakeEnv();
 import { Platform } from "obsidian";
 import { done } from "./helpers/assert";
 import { golden } from "./helpers/golden";
+import { MOVE_GRACE_MS } from "../src/sync/engine/constants";
+import { addDays } from "../src/sync/dates";
+import { SyncRecord } from "../src/sync/StateStore";
+type Ev = any;
 import {
   CAL,
   TODAY,
@@ -36,6 +40,8 @@ function instrument(h: H): any[] {
     for (const k of Object.keys(obj)) {
       const fn = obj[k];
       if (typeof fn !== "function") continue;
+      // 배선(동작 아님)은 싣지 않는다 — run 마다 거는 훅이라 모든 골든에 같은 줄이 붙는다(0.14.0)
+      if (k === "setRefreshHook") continue;
       const wrapped = function (this: any, ...args: any[]) {
         // task 객체는 통째로 싣지 않는다 — 식별자만(상태는 마지막 스냅샷에서 본다)
         const shown = args.map((a) =>
@@ -368,9 +374,12 @@ const noId = (due: string, over: any = {}) => ({
     "destroy.cancelled-done-drop",
     mk({ tasks: [task("A1", true)], events: [cancelledEvent("A1")], records: { A1: rec({ done: true }) } })
   );
+  // 0.14.0: 사라진 이벤트는 **옮겨진 것일 수 있다** — 사본을 못 찾으면 유예(10분) 동안 📅 를
+  // 지키고(run 1: HOLD), 유예가 지나면 미일정화한다(run 2: 재관측 getEvent → UNSCHEDULE).
   await scenario(
     "destroy.cancelled-unschedule",
-    mk({ tasks: [task("A1", false)], events: [cancelledEvent("A1")], records: { A1: rec() } })
+    mk({ tasks: [task("A1", false)], events: [cancelledEvent("A1")], records: { A1: rec() } }),
+    [{}, { before: () => advanceClock(MOVE_GRACE_MS) }]
   );
   await scenario(
     "destroy.task-gone-record-adopted-hold",
@@ -498,6 +507,225 @@ const noId = (due: string, over: any = {}) => ({
       events: [doneEvent("A1", false, "100")],
       records: { A1: rec({ pulledLine: "- [ ] #task 샘플 📅 2026-08-20 🆔 A1", pulledAt: Date.now() - 5_000 }) },
     });
+    return { h, tasks };
+  });
+
+  // ── 📥 Inbox · GCal 캘린더 이동(0.14.0) ─────────────────────────────────
+  const INBOX = "cal-inbox";
+  const GROWTH = "cal-growth";
+  const inboxSettings = {
+    inboxCalendarId: INBOX,
+    inboxCalendarName: "Inbox",
+    calendars: [
+      { id: CAL, name: "Test" },
+      { id: GROWTH, name: "Growth" },
+      { id: INBOX, name: "Inbox" },
+    ],
+  };
+  /** 📅 없는 줄. */
+  const undated = (id: string | undefined, over: any = {}) => ({
+    id,
+    checked: false,
+    due: undefined,
+    raw: `- [ ] #task 책 정리${id ? ` 🆔 ${id}` : ""}`,
+    start: undefined,
+    title: "책 정리",
+    tags: ["#task"],
+    path: "note.md",
+    line: 0,
+    statusChar: " ",
+    recurrence: undefined,
+    ...over,
+  });
+  /** Inbox 에 올라가 있는 이벤트 — 스탬프는 `stampDue`, 실제 날짜는 `date`. */
+  const inboxEvent = (date: string, stampDue = date, updated = "100"): Ev => ({
+    id: "ev-I1",
+    updated,
+    status: "confirmed",
+    summary: "☐ 책 정리",
+    description: "— tasks-gcal-sync —\n📁 vault\n🆔 I1",
+    start: { date },
+    end: { date: addDays(date, 1) },
+    extendedProperties: {
+      private: {
+        tgsTaskId: "I1",
+        tgsSource: "tasks-gcal-sync",
+        tgsVault: "vault",
+        tgsDue: stampDue,
+        tgsStart: stampDue,
+        tgsTime: "",
+        tgsDone: "0",
+        tgsTitle: "책 정리",
+      },
+    },
+  });
+  /** GCal 쪽에서 **새로 만들어** 옮긴 사본 — privateProps 없이 설명만 복사됐다. */
+  const copyEvent = (date: string, id = "I1", vault = "vault"): Ev => ({
+    id: "ev-copy",
+    updated: "300",
+    status: "confirmed",
+    summary: id === "I1" ? "☐ 책 정리" : "☐ 샘플", // 제목은 원본 그대로 복사된다
+    description: `— tasks-gcal-sync —\n📁 ${vault}\n🆔 ${id}\n🔗 obsidian://open?vault=vault&file=note.md`,
+    start: { date },
+    end: { date: addDays(date, 1) },
+  });
+  const inboxRec = (over: Partial<SyncRecord> = {}) =>
+    rec({ eventId: "ev-I1", calendarId: INBOX, title: "책 정리", ...over });
+
+  await scenario(
+    "inbox.off-undated-ignored",
+    mk({ tasks: [undated("I1")], events: [], records: {} })
+  );
+  await scenario(
+    "inbox.create-today",
+    mk({ tasks: [undated(undefined)], events: [], records: {}, settings: inboxSettings })
+  );
+  await scenario(
+    "inbox.create-excluded",
+    mk({
+      tasks: [
+        undated(undefined, { path: "Template/Milestone.md" }),
+        undated(undefined, { line: 3, title: "", raw: "- [ ] #task" }),
+        undated(undefined, { line: 4, checked: true, statusChar: "x", raw: "- [x] #task 책 정리" }),
+        undated(undefined, { line: 5, statusChar: "-", raw: "- [-] #task 책 정리" }),
+      ],
+      events: [],
+      records: {},
+      settings: inboxSettings,
+    })
+  );
+  await scenario(
+    "inbox.create-recurring",
+    mk({
+      tasks: [undated("I1", { recurrence: "every day", raw: "- [ ] #task 책 정리 🔁 every day 🆔 I1" })],
+      events: [],
+      records: {},
+      settings: inboxSettings,
+    })
+  );
+  // 어제 올린 Inbox 이벤트 → 오늘로 옮긴다(노트에는 쓰지 않는다)
+  await scenario(
+    "inbox.day-rolled-to-today",
+    mk({
+      tasks: [undated("I1")],
+      eventsByCal: { [INBOX]: [] },
+      events: [],
+      records: { I1: inboxRec({ due: addDays(TODAY, -1), start: addDays(TODAY, -1) }) },
+      settings: inboxSettings,
+    })
+  );
+  // Claude 가 Inbox 일정의 날짜를 정함 → 📅 를 쓰고 기본 캘린더로 옮긴다
+  await scenario(
+    "inbox.gcal-sets-date",
+    mk({
+      tasks: [undated("I1")],
+      eventsByCal: { [INBOX]: [inboxEvent(FUT, TODAY, "200")] },
+      events: [],
+      records: { I1: inboxRec() },
+      settings: inboxSettings,
+    })
+  );
+  // 노트에서 📅 를 붙임 → Inbox 를 졸업해 기본 캘린더로
+  await scenario(
+    "inbox.note-adds-date",
+    mk({
+      tasks: [{ ...undated("I1"), due: FUT, raw: `- [ ] #task 책 정리 📅 ${FUT} 🆔 I1` }],
+      eventsByCal: { [INBOX]: [] },
+      events: [],
+      records: { I1: inboxRec() },
+      settings: inboxSettings,
+    })
+  );
+  // 완료 → Inbox 이벤트를 지운다
+  await scenario(
+    "inbox.done-deletes",
+    mk({
+      tasks: [undated("I1", { checked: true, statusChar: "x", raw: "- [x] #task 책 정리 🆔 I1" })],
+      eventsByCal: { [INBOX]: [] },
+      events: [],
+      records: { I1: inboxRec() },
+      settings: inboxSettings,
+    })
+  );
+  // Claude 가 Inbox → Growth 로 옮김(생성 + 삭제) → 태그 #gcal/Growth · 📅 = 사본 날짜 · 표식 재삽입
+  await scenario(
+    "inbox.gcal-moved-to-category",
+    mk({
+      tasks: [undated("I1")],
+      eventsByCal: { [INBOX]: [cancelledEvent("I1")], [GROWTH]: [copyEvent(TODAY)] },
+      events: [],
+      records: { I1: inboxRec() },
+      settings: inboxSettings,
+    })
+  );
+  // 📅 있는 일반 task 를 GCal 에서 Growth 로 옮기며 날짜도 바꿈 → 태그 교체 + 📅 pull
+  await scenario(
+    "relink.dated-moved-with-new-date",
+    mk({
+      tasks: [task("A1", false)],
+      eventsByCal: { [CAL]: [cancelledEvent("A1")], [GROWTH]: [copyEvent(FUT, "A1")] },
+      events: [],
+      records: { A1: rec() },
+      settings: { calendars: inboxSettings.calendars },
+    })
+  );
+  // 기본 캘린더로 옮겨지면 태그를 뗀다
+  await scenario(
+    "relink.moved-to-default-removes-tag",
+    mk({
+      tasks: [{ ...task("A1", false), tags: ["#task", "#gcal/Growth"], raw: `- [ ] #task #gcal/Growth 샘플 📅 ${TODAY} 🆔 A1` }],
+      eventsByCal: { [GROWTH]: [cancelledEvent("A1")], [CAL]: [copyEvent(TODAY, "A1")] },
+      events: [],
+      records: { A1: rec({ calendarId: GROWTH }) },
+      settings: { calendars: inboxSettings.calendars },
+    })
+  );
+  // 다른 볼트의 블록은 사본이 아니다 → 유예 보류
+  await scenario(
+    "relink.foreign-vault-copy-ignored",
+    mk({
+      tasks: [task("A1", false)],
+      eventsByCal: { [CAL]: [cancelledEvent("A1")], [GROWTH]: [copyEvent(TODAY, "A1", "other")] },
+      events: [],
+      records: { A1: rec() },
+      settings: { calendars: inboxSettings.calendars },
+    })
+  );
+  // 한 run 에 둘이 옮겨짐 → 캘린더마다 "최근 바뀐 일정" 조회는 한 번씩만(캐시) ·
+  // 읽기 전용(공휴일) 캘린더는 훑지 않는다
+  await scenario("relink.two-moved-one-scan-per-calendar", () => {
+    const t2 = { ...task("A2", false), raw: `- [ ] #task 샘플 📅 ${TODAY} 🆔 A2`, line: 1 };
+    const tasks = [task("A1", false), t2];
+    const h = harness({
+      tasks,
+      eventsByCal: {
+        [CAL]: [cancelledEvent("A1"), cancelledEvent("A2")],
+        [GROWTH]: [copyEvent(TODAY, "A1"), { ...copyEvent(TODAY, "A2"), id: "ev-copy2" }],
+      },
+      events: [],
+      records: { A1: rec(), A2: rec({ eventId: "ev-A2" }) },
+      settings: {
+        calendars: [...inboxSettings.calendars, { id: "cal-holiday", name: "Holidays", readOnly: true }],
+      },
+    });
+    return { h, tasks };
+  });
+
+  // 사본 조회 중 캘린더를 못 읽음 → 판단 불가 → 미일정화도 유예 시계도 없음
+  await scenario("relink.search-failed-holds", () => {
+    const tasks = [task("A1", false)];
+    const h = harness({
+      tasks,
+      eventsByCal: { [CAL]: [cancelledEvent("A1")] },
+      events: [],
+      records: { A1: rec({ cancelSeenAt: Date.now() - MOVE_GRACE_MS - 1 }) },
+      settings: { calendars: inboxSettings.calendars },
+    });
+    const list = h.client.listEvents;
+    h.client.listEvents = async (c: string, params: any) => {
+      if (params?.updatedMin && c === GROWTH) throw new Error("GCal list 503");
+      return list(c, params);
+    };
     return { h, tasks };
   });
 

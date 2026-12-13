@@ -88,6 +88,11 @@ export function harness(opts: {
   pullFails?: boolean;
   /** patch를 412로 실패시킨다(pull 이후 원격이 또 바뀐 상황 재현). */
   patchPrecondition?: boolean;
+  /**
+   * 캘린더별 이벤트(0.14.0). 주면 listEvents 가 캘린더마다 이것을 돌려준다(없는 캘린더는 빈 목록)
+   * — 다른 캘린더로 옮겨진 사본을 재현하려면 필요하다. 안 주면 옛 동작(모든 캘린더 = events).
+   */
+  eventsByCal?: Record<string, Ev[]>;
 }) {
   const calls = {
     patch: [] as any[],
@@ -111,18 +116,21 @@ export function harness(opts: {
   const state: PersistedState = { records: opts.records, syncTokens: {} };
   const app: any = { vault: { getName: () => "vault" }, internalPlugins: {} };
   const repo: any = { getTasks: async () => opts.tasks };
+  const allEvents = (): Ev[] =>
+    opts.eventsByCal ? Object.values(opts.eventsByCal).flat() : opts.events;
   const client: any = {
-    listEvents: async (_c: string, params: any) => {
+    listEvents: async (c: string, params: any) => {
       if (params?.timeMax !== undefined) calls.fullScan++;
       if (opts.pullFails) throw new Error("pull 실패");
-      return { items: opts.events, nextSyncToken: "tok" };
+      const items = opts.eventsByCal ? opts.eventsByCal[c] ?? [] : opts.events;
+      return { items, nextSyncToken: "tok" };
     },
     getEvent: async (_c: string, id: string) =>
-      opts.events.find((e) => e.id === id),
+      allEvents().find((e) => e.id === id),
     patchEvent: async (_c: string, id: string, patch: any, etag?: string) => {
       if (opts.patchPrecondition) throw new PreconditionFailedError("test");
       calls.patch.push({ id, patch, etag });
-      return { ...opts.events.find((e) => e.id === id), updated: "9999" };
+      return { ...allEvents().find((e) => e.id === id), ...patch, updated: "9999" };
     },
     insertEvent: async (_c: string, ev: any) => {
       calls.insert.push(ev);
@@ -133,6 +141,7 @@ export function harness(opts: {
     },
     findByTaskId: async () => [],
   };
+  let hook: ((t: any) => void) | undefined;
   const writer: any = {
     unschedule: async (t: any) => {
       calls.unschedule.push(t.id);
@@ -156,6 +165,27 @@ export function harness(opts: {
     setDue: async (t: any, date: string) => {
       calls.writes.push("setDue");
       t.due = date;
+      // 📥 Inbox 줄(📅 없음)에 처음 쓰는 경우만 원문도 고친다 — 옛 픽스처의 raw 는 그대로 둔다.
+      if (!t.raw.includes("📅")) t.raw = `${t.raw} 📅 ${date}`;
+      hook?.(t);
+    },
+    /** 📅 만 뗀다(0.14.0, 카테고리 → Inbox 로 옮겨졌을 때). */
+    removeDue: async (t: any) => {
+      calls.writes.push("removeDue");
+      t.due = undefined;
+      t.raw = t.raw.replace(/ 📅 \S+/u, "");
+      hook?.(t);
+    },
+    /** `#gcal/` 교체(0.14.0). tags 와 raw 를 함께 고친다. */
+    setRoutingTag: async (t: any, tag: string | null) => {
+      calls.writes.push(`setRoutingTag:${tag}`);
+      t.tags = [...t.tags.filter((x: string) => !x.startsWith("#gcal/")), ...(tag ? [tag] : [])];
+      t.raw = t.raw.replace(/ #gcal\/\S+/u, "").replace("#task", tag ? `#task ${tag}` : "#task");
+      hook?.(t);
+    },
+    /** 실제 TaskWriter 처럼 쓰기 뒤 훅을 부른다(📥 가상 마감 재적용). */
+    setRefreshHook: (h: any) => {
+      hook = h;
     },
     setStart: async (t: any, date: string) => {
       calls.writes.push("setStart");

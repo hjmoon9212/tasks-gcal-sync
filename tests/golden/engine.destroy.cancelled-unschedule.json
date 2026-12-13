@@ -29,6 +29,43 @@
       }
     ],
     [
+      "client.listEvents",
+      "cal-1",
+      {
+        "singleEvents": "true",
+        "showDeleted": "false",
+        "maxResults": "2500",
+        "updatedMin": "2026-08-03T12:00:00~local"
+      }
+    ],
+    [
+      "run",
+      {
+        "force": false,
+        "fullScan": false
+      }
+    ],
+    [
+      "client.listEvents",
+      "cal-1",
+      {
+        "singleEvents": "true",
+        "showDeleted": "true",
+        "maxResults": "2500",
+        "syncToken": "tok"
+      }
+    ],
+    [
+      "client.listEvents",
+      "cal-1",
+      {
+        "singleEvents": "true",
+        "showDeleted": "false",
+        "maxResults": "2500",
+        "updatedMin": "2026-08-03T12:10:20~local"
+      }
+    ],
+    [
       "writer.unschedule",
       {
         "task": "A1",
@@ -37,6 +74,30 @@
     ]
   ],
   "results": [
+    {
+      "created": 0,
+      "updated": 0,
+      "moved": 0,
+      "deleted": 0,
+      "pulled": 0,
+      "skipped": 1,
+      "skips": {
+        "hold-move-check": 1
+      },
+      "failures": [],
+      "entries": [
+        {
+          "action": "HOLD",
+          "id": "A1",
+          "title": "샘플",
+          "calendar": "cal-1",
+          "eventId": "ev-A1",
+          "where": "note.md:1",
+          "detail": "이벤트가 사라졌지만 다른 캘린더에서 사본을 아직 못 찾음 → 옮기는 중일 수 있어 📅 유지하고 재확인 (확정까지 600초)"
+        }
+      ],
+      "retryAfterMs": 602000
+    },
     {
       "created": 0,
       "updated": 0,

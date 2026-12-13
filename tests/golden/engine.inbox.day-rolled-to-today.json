@@ -1,0 +1,136 @@
+{
+  "trace": [
+    [
+      "run",
+      {
+        "force": false,
+        "fullScan": false
+      }
+    ],
+    [
+      "client.listEvents",
+      "cal-1",
+      {
+        "singleEvents": "true",
+        "showDeleted": "false",
+        "maxResults": "2500",
+        "timeMin": "2024-08-06T12:00:00~local",
+        "timeMax": "2028-08-05T12:00:00~local"
+      }
+    ],
+    [
+      "client.listEvents",
+      "cal-inbox",
+      {
+        "singleEvents": "true",
+        "showDeleted": "false",
+        "maxResults": "2500",
+        "timeMin": "2024-08-06T12:00:00~local",
+        "timeMax": "2028-08-05T12:00:00~local"
+      }
+    ],
+    [
+      "client.listEvents",
+      "cal-inbox",
+      {
+        "singleEvents": "true",
+        "showDeleted": "true",
+        "maxResults": "2500",
+        "timeMin": "2026-07-07T12:00:00~local"
+      }
+    ],
+    [
+      "client.getEvent",
+      "cal-inbox",
+      "ev-I1"
+    ],
+    [
+      "client.patchEvent",
+      "cal-inbox",
+      "ev-I1",
+      {
+        "summary": "☐ 책 정리",
+        "extendedProperties": {
+          "private": {
+            "tgsTaskId": "I1",
+            "tgsSource": "tasks-gcal-sync",
+            "tgsVault": "vault",
+            "tgsDue": "2026-08-06",
+            "tgsStart": "2026-08-06",
+            "tgsTime": "",
+            "tgsDone": "0",
+            "tgsTitle": "책 정리"
+          }
+        },
+        "colorId": null,
+        "start": {
+          "date": "2026-08-06",
+          "dateTime": null,
+          "timeZone": null
+        },
+        "end": {
+          "date": "2026-08-07",
+          "dateTime": null,
+          "timeZone": null
+        }
+      },
+      null
+    ]
+  ],
+  "results": [
+    {
+      "created": 0,
+      "updated": 1,
+      "moved": 0,
+      "deleted": 0,
+      "pulled": 0,
+      "skipped": 0,
+      "skips": {},
+      "failures": [],
+      "entries": [
+        {
+          "action": "UPDATE",
+          "id": "I1",
+          "title": "책 정리",
+          "calendar": "Inbox",
+          "eventId": "ev-I1",
+          "where": "note.md:1",
+          "detail": "⬆ GCal 반영: due 2026-08-05→2026-08-06, start 2026-08-05→2026-08-06"
+        }
+      ]
+    }
+  ],
+  "records": {
+    "I1": {
+      "eventId": "ev-I1",
+      "calendarId": "cal-inbox",
+      "due": "2026-08-06",
+      "start": "2026-08-06",
+      "done": false,
+      "title": "책 정리",
+      "gcalUpdated": "9999",
+      "lastLine": "- [ ] #task 책 정리 🆔 I1",
+      "lastWhere": "note.md:1",
+      "time": ""
+    }
+  },
+  "syncTokens": {
+    "cal-inbox": "tok"
+  },
+  "lastFullScanAt": "<now+0>",
+  "tasks": [
+    {
+      "id": "I1",
+      "due": "2026-08-06",
+      "start": null,
+      "time": null,
+      "text": null,
+      "raw": "- [ ] #task 책 정리 🆔 I1"
+    }
+  ],
+  "engine": {
+    "pullCycleDone": true,
+    "behindSince": null,
+    "settledSince": "<now-600000>"
+  }
+}

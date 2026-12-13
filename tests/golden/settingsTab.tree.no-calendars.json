@@ -113,6 +113,35 @@
     ]
   },
   {
+    "setting": "📥 Inbox 캘린더",
+    "desc": "📅 없는 미완료 task 를 이 캘린더의 오늘 날짜에 모아 둡니다. GCal 에서 날짜를 정하면 노트에 📅 가, 다른 캘린더로 옮기면 #gcal/ 태그가 써집니다. 비워 두면 꺼짐. 켜기 전에 명령 「Inbox 미리보기」로 올라갈 목록을 확인하세요.",
+    "controls": [
+      {
+        "type": "dropdown",
+        "value": "",
+        "options": [
+          [
+            "",
+            "— 끔 —"
+          ]
+        ],
+        "handler": true
+      }
+    ]
+  },
+  {
+    "setting": "Inbox 제외 폴더",
+    "desc": "쉼표로 구분. 이 폴더 아래 줄은 Inbox 에 올리지 않습니다(📅 있는 task 는 상관없음). 기본: Template/",
+    "controls": [
+      {
+        "type": "text",
+        "value": "Template/",
+        "placeholder": "Template/",
+        "handler": true
+      }
+    ]
+  },
+  {
     "el": "h4",
     "text": "보정 규칙 (선택)"
   },

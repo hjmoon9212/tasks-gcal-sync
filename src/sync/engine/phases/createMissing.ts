@@ -5,7 +5,7 @@
  * 새 🆔 발급 → 이벤트 생성. SyncEngine.run() 에서 그대로 옮겼다(0.12.7).
  */
 import { isValidDate, genId } from "../../dates";
-import { resolveCalendar } from "../../../settings/Settings";
+import { targetCalendar } from "../../inbox";
 import { taskWhere } from "../../../data/TaskRepository";
 import { buildEvent } from "../../codec/payload";
 import { titleBase } from "../../codec/presentation";
@@ -25,7 +25,7 @@ export async function createMissing(ctx: RunContext): Promise<void> {
     if (t.id && dupIds.has(t.id)) continue; // 🆔 중복 노트 → 정본 불명, 손대지 않음
     if (t.id && records[t.id]) continue; // 이미 처리됨
 
-    const target = resolveCalendar(t.tags, ctx.settings);
+    const target = targetCalendar(t, ctx.settings);
     if (!target) continue;
     // **완료된 task 에는 이벤트를 새로 만들지 않는다**(0.9.9).
     //

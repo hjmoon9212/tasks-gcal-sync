@@ -1,6 +1,7 @@
 import { App, TFile } from "obsidian";
 import { VaultTask } from "../data/TaskRepository";
 import * as TaskLine from "../shared/tasks/TaskLine";
+import { setRoutingTag } from "./routingTag";
 
 export class TaskLineDriftError extends Error {
   constructor(path: string, line: number) {
@@ -64,6 +65,28 @@ export class TaskWriter {
   private refresh(task: VaultTask, updated: string): void {
     const parsed = TaskLine.parseTaskLine(updated, this.getGlobalFilter());
     if (parsed) Object.assign(task, parsed);
+    this.refreshHook?.(task);
+  }
+
+  /**
+   * refresh 뒤에 부르는 훅 — 📥 Inbox 의 **가상 마감을 다시 씌우는** 용도(0.14.0~).
+   * refresh 가 파싱 필드를 통째로 덮어 `due` 가 줄의 값(없음)으로 돌아가기 때문이다.
+   * 엔진이 run 마다 건다 → SyncEngine.run · src/sync/inbox.ts
+   */
+  private refreshHook?: (task: VaultTask) => void;
+
+  setRefreshHook(hook: ((task: VaultTask) => void) | undefined): void {
+    this.refreshHook = hook;
+  }
+
+  /** `#gcal/` 라우팅 태그 교체(null = 떼기). GCal 에서 캘린더를 옮긴 것을 노트에 돌려준다. */
+  setRoutingTag(task: VaultTask, tag: string | null): Promise<string> {
+    return this.apply(task, (raw) => setRoutingTag(raw, tag, this.getGlobalFilter()));
+  }
+
+  /** 📅 만 뗀다(🆔 는 남긴다) — 📅 있는 task 의 일정을 GCal 에서 Inbox 로 옮겼을 때. */
+  removeDue(task: VaultTask): Promise<string> {
+    return this.apply(task, (raw) => TaskLine.removeDue(raw));
   }
 
   ensureId(task: VaultTask, id: string): Promise<string> {

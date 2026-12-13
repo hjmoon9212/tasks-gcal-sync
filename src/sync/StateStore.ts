@@ -34,6 +34,11 @@ export interface SyncRecord {
    */
   conflictHeldAt?: number;
   /**
+   * 이 record 의 이벤트 **삭제를 처음 본 시각**(ms, 0.14.0). 옮겨진 것인지 확인하는 유예의
+   * 기준점이다 → reconcile § hold-move-check · constants.MOVE_GRACE_MS
+   */
+  cancelSeenAt?: number;
+  /**
    * 이번에 보류한 원격 관측을 **다음 run 에 직접 조회해 되살려야 하는가**(0.9.4).
    *
    * `pullCalendar` 는 syncToken 증분이라 한 번 받은 이벤트는 다음 델타에 안 온다.

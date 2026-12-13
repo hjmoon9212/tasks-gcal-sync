@@ -5,6 +5,11 @@ export interface VaultTask extends ParsedTask {
   path: string;
   line: number; // 0-based
   raw: string; // 원본 줄 (drift 가드 비교용)
+  /**
+   * 📥 Inbox task — 줄에는 📅 가 없고, 동기화 동안만 `due = 오늘` 로 **가상 마감**을 쓴다.
+   * 판정·설정은 src/sync/inbox.ts 한 곳에서만 한다(virtualizeInbox). 줄에 쓰는 일은 없다.
+   */
+  inbox?: boolean;
 }
 
 /**

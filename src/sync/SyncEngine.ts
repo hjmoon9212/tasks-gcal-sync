@@ -20,6 +20,7 @@ import { BEHIND_RECHECK_MS, FULL_SCAN_INTERVAL_MS, SETTLE_MS } from "./engine/co
 import { CodecCtx } from "./codec/ctx";
 import { RunGuards } from "./reconcile";
 import { todayStr } from "./dates";
+import { virtualizeInbox } from "./inbox";
 
 // 타입은 engine/result.ts 로 옮겼다(0.12.2) — 기존 import 경로(main·테스트)를 위해 다시 내보낸다.
 export type { SkipKind, SyncFailure, SyncResult } from "./engine/result";
@@ -151,6 +152,12 @@ export class SyncEngine {
     }
 
     const tasks = await this.repo.getTasks();
+    this.puller.beginRun();
+    // 📥 Inbox: 📅 없는 미완료 task 에 가상 마감(오늘)을 씌운다. 쓰기 뒤 refresh 가 파싱
+    // 필드를 덮으므로 writer 에도 같은 훅을 건다 → src/sync/inbox.ts
+    const today = todayStr();
+    for (const t of tasks) virtualizeInbox(t, this.settings, today);
+    this.writer.setRefreshHook?.((t) => virtualizeInbox(t, this.settings, today));
     const index = indexTasks(tasks);
     const { tasksById, existingIds, dupIds, dupWhere } = index;
 
@@ -162,7 +169,6 @@ export class SyncEngine {
         : [];
 
     const records = this.state.records;
-    const today = todayStr();
     const result = emptyResult();
     for (const r of dupRepairs) {
       result.entries.push({

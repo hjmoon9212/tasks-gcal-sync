@@ -3,6 +3,11 @@ export interface CalendarRef {
   name: string;
   /** 목록 불러오기가 가져온 Google 쪽 배경색. 캘린더 뷰 색의 첫 기본값으로만 쓴다 */
   color?: string;
+  /**
+   * 읽기 전용 캘린더(accessRole reader · freeBusyReader — 공휴일 등)면 true(0.14.0~).
+   * 우리가 일정을 둘 수 없으니 옮겨 간 사본을 찾을 때 훑지 않는다. 옛 목록에는 없다(= 모름 → 훑는다).
+   */
+  readOnly?: boolean;
 }
 
 /**
@@ -81,6 +86,20 @@ export interface PluginSettings {
   // 설정 UI 드롭다운용 캐시(목록 불러오기 시 저장)
   calendars: CalendarRef[];
 
+  /**
+   * 📥 Inbox 캘린더 — **📅 없는 미완료 task** 를 오늘 날짜 종일 이벤트로 모아 두는 곳(0.14.0~).
+   * `""` = 기능 꺼짐(기본). 켜면 GCal 에서 날짜를 정하거나 다른 캘린더로 옮긴 것이 노트의
+   * 📅 · `#gcal/` 로 돌아온다 → src/sync/inbox.ts
+   */
+  inboxCalendarId: string;
+  inboxCalendarName: string;
+  /**
+   * Inbox 에 올리지 않을 폴더(볼트 루트 기준 접두사). 기본 `Template/` —
+   * 템플릿 줄에 🆔 가 박히면 그 템플릿으로 만드는 노트마다 같은 🆔 가 복사된다.
+   * **📅 있는 task 에는 적용하지 않는다**(기존 동작 불변).
+   */
+  inboxExcludeFolders: string[];
+
   // 캘린더 뷰에 읽기 전용으로 표시할 캘린더. [] = 기능 꺼짐(기본)
   feedCalendars: FeedCalendar[];
   // 그 일정들을 몇 분마다 조용히 다시 받아올지. 0 = 자동 갱신 없음(명령으로만).
@@ -144,6 +163,9 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   defaultCalendarId: "",
   defaultCalendarName: "",
   calendars: [],
+  inboxCalendarId: "", // 빈 문자열 = Inbox 꺼짐 → 업그레이드해도 동작이 바뀌지 않는다
+  inboxCalendarName: "",
+  inboxExcludeFolders: ["Template/"],
   feedCalendars: [], // 빈 배열 = 기능 꺼짐 → 업그레이드해도 동작이 바뀌지 않는다
   feedRefreshMinutes: 15,
   globalFilter: "#task",

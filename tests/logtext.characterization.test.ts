@@ -18,6 +18,7 @@ import { Platform } from "obsidian";
 import { eq, ok, done } from "./helpers/assert";
 import { CAL, TODAY, cancelledEvent, doneEvent, harness, rec, task } from "./helpers/engineHarness";
 import * as I from "./helpers/internals";
+import { MOVE_GRACE_MS } from "../src/sync/engine/constants";
 
 const FUT = "2026-08-09";
 const RAW = (due: string, id = "A1") => `- [ ] #task 샘플 📅 ${due} 🆔 ${id}`;
@@ -209,7 +210,8 @@ const SKIP_PULL_FAILED =
     const h = harness({
       tasks: [task("A1", false)],
       events: [cancelledEvent("A1")],
-      records: { A1: rec({ title: "스냅샷 제목" }) },
+      // 0.14.0: 삭제를 본 지 유예(MOVE_GRACE_MS)가 지난 상태 — 그래야 미일정화 문구에 닿는다
+      records: { A1: rec({ title: "스냅샷 제목", cancelSeenAt: Date.now() - MOVE_GRACE_MS - 1 }) },
     });
     const r = await h.engine.run();
     eq(
@@ -342,7 +344,7 @@ const SKIP_PULL_FAILED =
     const h = harness({
       tasks: [task("A1", false)],
       events: [cancelledEvent("A1")],
-      records: { A1: rec() },
+      records: { A1: rec({ cancelSeenAt: Date.now() - MOVE_GRACE_MS - 1 }) }, // 유예 지남(0.14.0)
     });
     I.setSettledSince(h.engine, Date.now());
     const r = await h.engine.run();

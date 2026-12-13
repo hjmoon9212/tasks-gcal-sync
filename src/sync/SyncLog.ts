@@ -23,6 +23,7 @@ export type LogAction =
   | "UNSCHEDULE" // 이벤트가 지워져 노트의 📅 제거
   | "DROP" // 이벤트만 정리하고 record 폐기(📅는 남김)
   | "ADOPT" // GCal에 이미 있던 이벤트를 record로 회수
+  | "RELINK" // GCal 에서 다른 캘린더로 옮겨진 사본을 record 로 다시 잇는다(0.14.0)
   | "HOLD" // 판단은 섰지만 이번 run엔 미룸
   | "SKIP" // 건드리지 않음(사유 있음)
   | "REPAIR" // 노트를 고쳐 막힌 상태를 푼다(반복 완료의 🆔 중복 등)
@@ -143,6 +144,7 @@ const GIST: Partial<Record<LogAction, string>> = {
   PULL: "⬇",
   UNSCHEDULE: "⬇",
   ADOPT: "↩",
+  RELINK: "↔",
   REPAIR: "🔧",
   FAIL: "⚠",
 };

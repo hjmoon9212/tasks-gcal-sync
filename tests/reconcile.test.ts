@@ -3,7 +3,7 @@
  * 다시 나지 않는지 확인한다. 실제 SyncEngine에 스텁 의존성을 물려 run()을 돌린다.
  */
 import { addDays, todayStr } from "../src/sync/dates";
-import { eq, done } from "./helpers/assert";
+import { eq, ok, done } from "./helpers/assert";
 import {
   TODAY,
   cancelledEvent,
@@ -13,6 +13,7 @@ import {
   task,
   timedEvent,
 } from "./helpers/engineHarness";
+import { MOVE_GRACE_MS } from "../src/sync/engine/constants";
 
 (async () => {
   // ── 2) 신뢰 기준선 + 진짜 체크 해제 → 첫 run은 보류, 다음 사이클에 push
@@ -171,13 +172,18 @@ import {
     eq(h.state.records.A1, undefined, "완료 줄: record는 정리");
   }
 
-  // ── 9) 미완료 줄은 기존대로 미일정화한다
+  // ── 9) 미완료 줄은 미일정화한다 — 단 **옮겨진 것일 수 있어** 유예 뒤에(0.14.0)
   {
     const h = harness({
       tasks: [task("A1", false)],
       events: [cancelledEvent("A1")],
       records: { A1: rec() },
     });
+    await h.engine.run();
+    eq(h.calls.unschedule, [], "미완료 줄: 첫 관측은 보류(사본을 못 찾았어도 유예)");
+    ok(h.state.records.A1?.cancelSeenAt !== undefined, "미완료 줄: 삭제 관측 시각 기록");
+    ok(h.state.records.A1?.recheckRemote === true, "미완료 줄: 다음 run 에 직접 재관측");
+    h.state.records.A1!.cancelSeenAt = Date.now() - MOVE_GRACE_MS - 1; // 유예 지남
     await h.engine.run();
     eq(h.calls.unschedule, ["A1"], "미완료 줄: 미일정화(📅+🆔)");
     eq(h.state.records.A1, undefined, "미완료 줄: record 정리");

@@ -14,6 +14,8 @@ import { errMsg } from "../../util/errors";
 import { CodecCtx } from "../codec/ctx";
 import { isOurs, recordFromEventOnly } from "../codec/stamp";
 import { calName } from "./logText";
+import { blockTaskId, inboxEnabled } from "../inbox";
+import { COPY_LOOKBACK_MS } from "./constants";
 import { SyncResult, addFailure } from "./result";
 
 /** 캘린더 하나의 증분 pull 결과. */
@@ -53,6 +55,8 @@ export class CalendarPuller {
     for (const rec of Object.values(this.state.records)) {
       if (rec.calendarId) ids.add(rec.calendarId);
     }
+    // 📥 Inbox — records 를 잃었을 때 전수 스캔이 Inbox 이벤트도 회수해야 한다(0.14.0)
+    if (inboxEnabled(this.settings)) ids.add(this.settings.inboxCalendarId);
     return [...ids];
   }
 
@@ -165,6 +169,80 @@ export class CalendarPuller {
       }
     }
     return { pullByCal, pullFailedCals, pullOk };
+  }
+
+  /**
+   * 사라진 이벤트의 **사본**을 찾는다(0.14.0) — GCal 쪽에서 다른 캘린더로 옮긴 것인지 가린다.
+   *
+   * 옮기기는 두 모양이다.
+   *  - `events.move`: id 와 privateProps 가 유지된다 → `tgsTaskId` 로 잡힌다.
+   *  - **생성 + 삭제**(Claude 커넥터 — move 가 없다): privateProps 가 사라지고 설명만 복사된다
+   *    → 설명의 우리 블록(`📁 이 볼트` + `🆔 id`)으로만 잡힌다 → inbox.blockTaskId
+   * 사본은 방금 만들어진 것이라 **최근에 바뀐 일정**(`updatedMin`)만 훑는다. 전문 검색(`q`)은
+   * 이모지 토큰화가 불확실해 쓰지 않는다.
+   *
+   * @returns complete=false 면 어느 캘린더를 못 읽었다 — "사본 없음" 의 근거가 될 수 없다.
+   */
+  async findCopies(
+    id: string,
+    calendarIds: string[],
+    gone: { calendarId: string; eventId: string }
+  ): Promise<{ copies: { calendarId: string; ev: GCalEvent }[]; complete: boolean }> {
+    const copies: { calendarId: string; ev: GCalEvent }[] = [];
+    let complete = true;
+    for (const cal of calendarIds) {
+      const items = await this.recentEvents(cal);
+      if (!items) {
+        complete = false;
+        continue;
+      }
+      for (const ev of items) {
+        if (!ev.id || ev.status === "cancelled") continue;
+        // 원래 자리의 원래 이벤트는 사본이 아니다. **id 만으로 거르면 안 된다** — events.move 는
+        // id 를 그대로 둔 채 캘린더만 바꾼다.
+        if (cal === gone.calendarId && ev.id === gone.eventId) continue;
+        const tid = ev.extendedProperties?.private?.tgsTaskId;
+        const match = tid
+          ? tid === id && isOurs(this.codec, ev)
+          : blockTaskId(ev.description, this.codec.vaultName()) === id;
+        if (match) copies.push({ calendarId: cal, ev });
+      }
+    }
+    return { copies, complete };
+  }
+
+  /**
+   * 사본 찾기용 "최근 바뀐 일정" 조회 — **run 하나 안에서 캘린더마다 한 번만** 한다.
+   * 한 run 에 여러 일정이 옮겨지면(Claude 에게 한꺼번에 시킴) 같은 목록을 일정 수만큼 다시
+   * 받게 되기 때문이다. Promise 째 담아 동시 조회도 하나로 합친다. 실패는 null 로 기억해
+   * 그 run 안에서는 다시 때리지 않는다(→ 판단 불가 · 다음 run 에 새로).
+   *
+   * run 마다 비운다(beginRun) — run 도중 우리가 사본에 표식을 심으므로 다음 run 까지 끌고 가면
+   * 그 변경을 못 본다.
+   */
+  private copyScan = new Map<string, Promise<GCalEvent[] | null>>();
+
+  /** run 시작 — 사본 조회 캐시를 비운다. */
+  beginRun(): void {
+    this.copyScan.clear();
+  }
+
+  private recentEvents(cal: string): Promise<GCalEvent[] | null> {
+    let p = this.copyScan.get(cal);
+    if (!p) {
+      const updatedMin = new Date(Date.now() - COPY_LOOKBACK_MS).toISOString();
+      p = this.client
+        .listEvents(cal, { singleEvents: "true", showDeleted: "false", maxResults: "2500", updatedMin })
+        .then(
+          (r) => r.items as GCalEvent[],
+          (e) => {
+            console.warn("[tasks-gcal-sync] 사본 조회 실패:", cal, e);
+            return null;
+          }
+        );
+      this.copyScan.set(cal, p);
+    }
+    return p;
   }
 
   /**

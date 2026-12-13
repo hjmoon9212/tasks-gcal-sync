@@ -51,6 +51,11 @@ export function registerCommands(plugin: TasksGcalSyncPlugin): void {
     callback: () => plugin.openSyncLog(),
   });
   plugin.addCommand({
+    id: "inbox-preview",
+    name: "Inbox 미리보기 (📅 없는 task 중 Inbox 에 올라갈 줄 — 쓰지 않음)",
+    callback: () => plugin.inboxPreview(),
+  });
+  plugin.addCommand({
     id: "refresh-events",
     name: "캘린더 뷰 일정 새로 고침",
     callback: () => {

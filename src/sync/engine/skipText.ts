@@ -12,6 +12,8 @@ export const SKIP_TEXT: Record<SkipKind, string> = {
   "hold-unschedule": "이벤트가 삭제됐지만 미일정화하기엔 이름 → 📅 유지",
   "hold-conflict":
     "노트·GCal 값이 갈렸으나 볼트가 아직 정착 전 → 충돌 해결 보류(어느 쪽도 쓰지 않음)",
+  "hold-move-check":
+    "이벤트가 사라졌지만 다른 캘린더에서 사본을 아직 못 찾음 → 옮기는 중일 수 있어 📅 유지하고 재확인",
   "cold-start-create": "콜드 스타트 → 새 이벤트 생성 보류",
   "unsettled-create":
     "볼트가 아직 정착 전 → 새 🆔 발급·이벤트 생성 보류(노트에 쓰는 순간 편집·Sync와 겹친다)",
@@ -34,6 +36,7 @@ export const SKIP_LABEL: Record<SkipKind, string> = {
   "hold-due-invalid": "📅 없음(보류)",
   "hold-unschedule": "이벤트 삭제됨(보류)",
   "hold-conflict": "충돌 해결 보류(볼트 정착 대기)",
+  "hold-move-check": "이벤트 사라짐(이동 확인 중)",
   "cold-start-create": "콜드 스타트(생성 보류)",
   "unsettled-create": "볼트 정착 대기(생성 보류)",
   "ensure-id-failed": "🆔 쓰기 실패",

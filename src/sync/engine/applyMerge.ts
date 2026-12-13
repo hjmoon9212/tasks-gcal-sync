@@ -11,7 +11,8 @@
 import { Notice } from "obsidian";
 import { CalendarClient, GCalEvent, PreconditionFailedError } from "../../gcal/CalendarClient";
 import { VaultTask, taskWhere } from "../../data/TaskRepository";
-import { PluginSettings, resolveCalendar } from "../../settings/Settings";
+import { PluginSettings } from "../../settings/Settings";
+import { inboxEnabled, isInboxCalendar, targetCalendar } from "../inbox";
 import { TaskWriter } from "../../write/TaskWriter";
 import { SyncRecord } from "../StateStore";
 import { Field, MergePlan, Snapshot } from "../reconcile";
@@ -118,6 +119,8 @@ export async function applyMerge(d: MergeDeps, c: MergeInput): Promise<void> {
   if (plan.conflictHeldClear) delete rec.conflictHeldAt;
   // 이 record 를 실제로 판정했다 = 원격을 봤다. 재조회 표시를 끈다.
   delete rec.recheckRemote;
+  // 이벤트가 보이는 채로 판정됐다 = 삭제 유예(hold-move-check)도 끝났다.
+  delete rec.cancelSeenAt;
   if (plan.holdDone) {
     console.log(`[tasks-gcal-sync] 완료 해제 → 다음 사이클에 재확인: ${id}`);
   }
@@ -128,6 +131,13 @@ export async function applyMerge(d: MergeDeps, c: MergeInput): Promise<void> {
   // ── 2) push: GCal이 가져가지 않은 Obsidian 변경, 또는 표현 정규화 ──
   const normalizeNeeded = plan.normalizeIfPulled && applied.length > 0;
   const canWriteRemote = !c.coldHold && !c.remoteReadOnly;
+  // 📥 Inbox 를 **드나들었으면** 다른 변경이 없어도 옮긴다(0.14.0~). 대표적인 경우가 GCal 에서
+  // Inbox 일정의 날짜를 정한 것 — pull 이 📅 를 써서 task 는 Inbox 를 졸업했는데 원격 쪽
+  // 변경이라 pushNeeded 가 거짓이다. 그대로 두면 카테고리 캘린더로 영영 안 간다.
+  // (일반 task 의 "태그만 바뀌면 안 옮긴다" 는 그대로다 — calendar-tag-only-no-move)
+  const inboxMoved =
+    inboxEnabled(d.settings) &&
+    isInboxCalendar(rec.calendarId, d.settings) !== !!task.inbox;
 
   const m: Snapshot = { ...plan.merged };
   // pull이 실패한 필드는 노트가 안 바뀌었으므로 스냅샷도 노트 현재값이다.
@@ -138,7 +148,7 @@ export async function applyMerge(d: MergeDeps, c: MergeInput): Promise<void> {
   let pushed = false;
   let pushKind: "move" | "update" | "presentation" | null = null;
   let precondFailed = false;
-  if ((plan.pushNeeded || normalizeNeeded) && canWriteRemote) {
+  if ((plan.pushNeeded || normalizeNeeded || inboxMoved) && canWriteRemote) {
     try {
     // done을 보류 중이면 완료 상태만 기존 값으로 고정해서 올린다 —
     // 안 그러면 날짜/제목 push에 미완료가 딸려가 보류가 무의미해진다.
@@ -149,8 +159,9 @@ export async function applyMerge(d: MergeDeps, c: MergeInput): Promise<void> {
     m.done = pushTask.checked;
     m.title = titleBase(task);
 
-    const target = resolveCalendar(task.tags, d.settings);
-    if (!plan.pushNeeded) {
+    const target = targetCalendar(task, d.settings);
+    const moveNeeded = plan.pushNeeded || inboxMoved;
+    if (!moveNeeded) {
       const updatedEv = await d.pusher.pushPresentation(rec, pushTask, id, c.ev);
       rec.gcalUpdated = updatedEv.updated;
       c.result.updated++;
@@ -240,7 +251,7 @@ export async function applyMerge(d: MergeDeps, c: MergeInput): Promise<void> {
     fromCalendar,
     applied,
     pushKind,
-    blockedByCold: (plan.pushNeeded || normalizeNeeded) && !canWriteRemote,
+    blockedByCold: (plan.pushNeeded || normalizeNeeded || inboxMoved) && !canWriteRemote,
     precondFailed,
     ev: c.ev,
     where,

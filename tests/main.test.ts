@@ -594,6 +594,7 @@ async function main(): Promise<void> {
         ["rebuild-records", "캘린더 전수 스캔 (매핑 재구성 · 고아 이벤트 회수)"],
         ["cleanup-duplicates", "중복 이벤트 정리 (같은 task의 GCal 중복 삭제)"],
         ["open-sync-log", "동기화 로그 열기 (건별 상세 기록)"],
+        ["inbox-preview", "Inbox 미리보기 (📅 없는 task 중 Inbox 에 올라갈 줄 — 쓰지 않음)"],
         ["refresh-events", "캘린더 뷰 일정 새로 고침"],
       ],
       "명령 id·이름·순서"
