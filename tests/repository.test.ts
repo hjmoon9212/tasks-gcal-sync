@@ -175,6 +175,7 @@ const fixtures: Record<string, Fixture> = {
         path: "a.md",
         line: 1,
         raw: "- [ ] #task 보고서 📅 2026-08-06 🆔 aaa111",
+        ctx: { note: "a" },
       },
       "a.md:1 full object"
     );
@@ -193,6 +194,7 @@ const fixtures: Record<string, Fixture> = {
         path: "a.md",
         line: 4,
         raw: "\t- [ ] #task 하위 작업 🛫 2026-08-01 📅 2026-08-03",
+        ctx: { note: "a" },
       },
       "a.md:4 indented subtask"
     );
@@ -211,6 +213,7 @@ const fixtures: Record<string, Fixture> = {
         path: "a.md",
         line: 5,
         raw: "    * [/] #task/toBuy 우유 ⏰ 9:05 🔁 every week",
+        ctx: { note: "a" },
       },
       "a.md:5 sub-tag task"
     );
@@ -228,6 +231,7 @@ const fixtures: Record<string, Fixture> = {
         path: "c.md",
         line: 1,
         raw: "- [ ] #task/sheet 시트 정리 📅 2026-08-09",
+        ctx: { note: "c" },
       },
       "c.md:1"
     );

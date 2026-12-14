@@ -26,7 +26,7 @@ export function registerCommands(plugin: TasksGcalSyncPlugin): void {
   });
   plugin.addCommand({
     id: "backfill-ids",
-    name: "기존 이벤트 설명에 🆔 백필",
+    name: "이벤트 설명 갱신 (🆔 · 딥링크 · 노트 맥락)",
     callback: () => plugin.backfillIds(),
   });
   plugin.addCommand({

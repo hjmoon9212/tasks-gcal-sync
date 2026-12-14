@@ -479,6 +479,23 @@
   },
   {
     "section": "3. 동작",
+    "setting": "이벤트 설명에 노트 맥락",
+    "control": "0:toggle",
+    "input": false,
+    "changed": {
+      "descContext": false
+    },
+    "calls": [
+      [
+        "saveAll"
+      ]
+    ],
+    "notices": [],
+    "display": 0,
+    "logPathLine": "실제 파일: Logs/GCal 동기화 로그.md (기기-test)"
+  },
+  {
+    "section": "3. 동작",
     "setting": "Overdue 포함",
     "control": "0:toggle",
     "input": true,

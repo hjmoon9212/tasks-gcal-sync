@@ -104,6 +104,20 @@ export function renderBehaviorSection(ctx: SectionCtx): void {
     });
 
   new Setting(containerEl)
+    .setName("이벤트 설명에 노트 맥락")
+    .setDesc(
+      "노트 이름 · 바로 위 제목 · 부모 task · 하위 항목을 설명에 싣습니다. 맥락만 바뀌어서는 보내지 않고, " +
+        "날짜·체크 등으로 이벤트를 고칠 때 함께 갱신됩니다. 바로 맞추려면 명령 '이벤트 설명 갱신'. " +
+        "캘린더를 공유했다면 상대에게도 보입니다."
+    )
+    .addToggle((t) =>
+      t.setValue(s.descContext).onChange(async (v) => {
+        s.descContext = v;
+        await plugin.saveAll();
+      })
+    );
+
+  new Setting(containerEl)
     .setName("Overdue 포함")
     .setDesc("오늘 이전인데 아직 미완료인 task도 동기화.")
     .addToggle((t) =>

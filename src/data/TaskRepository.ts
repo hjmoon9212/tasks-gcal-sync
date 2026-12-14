@@ -1,5 +1,6 @@
 import { App, CachedMetadata, TFile } from "obsidian";
 import { ParsedTask, parseTaskLine } from "../shared/tasks/TaskLine";
+import { TaskContext, taskContext } from "./taskContext";
 
 export interface VaultTask extends ParsedTask {
   path: string;
@@ -10,6 +11,8 @@ export interface VaultTask extends ParsedTask {
    * 판정·설정은 src/sync/inbox.ts 한 곳에서만 한다(virtualizeInbox). 줄에 쓰는 일은 없다.
    */
   inbox?: boolean;
+  /** 노트 맥락(노트 이름 · 위 제목 · 부모 · 하위) — 설명 블록에 얹어 싣는다. src/data/taskContext.ts */
+  ctx?: TaskContext;
 }
 
 /**
@@ -65,7 +68,7 @@ export class TaskRepository {
         const raw = line.endsWith("\r") ? line.slice(0, -1) : line;
         const parsed = parseTaskLine(raw, filter);
         if (!parsed) continue;
-        out.push({ ...parsed, path: file.path, line: lineNo, raw });
+        out.push({ ...parsed, path: file.path, line: lineNo, raw, ctx: taskContext(file.path, lines, cache!, lineNo) });
       }
     }
     return out;

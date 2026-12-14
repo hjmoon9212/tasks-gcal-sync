@@ -8,6 +8,7 @@ import { GCalEvent } from "../../gcal/CalendarClient";
 import { VaultTask } from "../../data/TaskRepository";
 import { LEGACY_DONE_TAG, ROUTING_TAG_PREFIX } from "../../settings/Settings";
 import { CodecCtx } from "./ctx";
+import { contextLines } from "../../data/taskContext";
 
 /** 우리가 관리하는 설명 블록의 시작 표시. 이 줄부터 끝까지가 플러그인 영역이다. */
 export const NOTE_MARKER = "— tasks-gcal-sync —";
@@ -82,11 +83,16 @@ export function deepLink(ctx: CodecCtx, t: VaultTask): string | null {
   return `obsidian://open?vault=${vault}&file=${fp}`;
 }
 
-/** 우리 블록: 볼트 이름 + task ID (+ 딥링크). */
+/**
+ * 우리 블록: 볼트 이름 + task ID (+ 딥링크) (+ 노트 맥락, 0.15.0).
+ * 맥락 줄은 반드시 🆔 **뒤**에 둔다 — `blockTaskId` 가 마커 아래 첫 📁/🆔 를 읽는다.
+ */
 export function noteBlock(ctx: CodecCtx, id: string, t?: VaultTask): string {
-  const base = `${NOTE_MARKER}\n📁 ${ctx.vaultName()}\n🆔 ${id}`;
+  const lines = [NOTE_MARKER, `📁 ${ctx.vaultName()}`, `🆔 ${id}`];
   const link = t ? deepLink(ctx, t) : null;
-  return link ? `${base}\n🔗 ${link}` : base;
+  if (link) lines.push(`🔗 ${link}`);
+  if (t?.ctx && ctx.settings.descContext) lines.push(...contextLines(t.ctx));
+  return lines.join("\n");
 }
 
 /**

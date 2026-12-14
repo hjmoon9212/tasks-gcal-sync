@@ -520,10 +520,10 @@ export default class TasksGcalSyncPlugin extends Plugin {
   backfillIds(): Promise<void> {
     return runMaintenance(
       this,
-      "기존 이벤트에 🆔 백필 시작…",
+      "이벤트 설명 갱신 시작…",
       () => this.engine.backfillDescriptions(),
-      (r) => `백필 완료: ${r.ok}개 성공${r.fail ? `, ${r.fail} 실패` : ""}`,
-      "백필 실패"
+      (r) => `설명 갱신 완료: ${r.ok}개 확인${r.fail ? `, ${r.fail} 실패` : ""}`,
+      "설명 갱신 실패"
     );
   }
 

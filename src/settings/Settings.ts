@@ -113,6 +113,8 @@ export interface PluginSettings {
   recurringPrefix: string; // 🔁 반복(🔁) task 이벤트 제목 아이콘(예: 🔁). "" = 표시 안 함
   doneColorId: string; // 완료 task 이벤트를 칠할 색(1~11). **표시 전용** — 읽지 않는다(v0.4.0). "" = 색 안 건드림
   deepLink: "off" | "note" | "line"; // 이벤트 설명에 Obsidian 딥링크 추가. line은 Advanced URI 플러그인 필요
+  /** 이벤트 설명에 노트 맥락(노트 · 위 제목 · 부모 · 하위)을 싣는다(0.15.0). 맥락만 바뀌면 push 하지 않는다. */
+  descContext: boolean;
   includeOverdue: boolean; // overdue(오늘 이전 미완료)도 동기화
 
   // 동기화 타이밍 (각각 직접 설정)
@@ -174,6 +176,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   recurringPrefix: "🔁",
   doneColorId: "8",
   deepLink: "note",
+  descContext: true,
   includeOverdue: false,
   syncOnStartup: true,
   syncIntervalMinutes: 5,
