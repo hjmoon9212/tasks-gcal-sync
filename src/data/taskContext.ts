@@ -114,8 +114,21 @@ export function taskContext(
  * 자리를 차지하면 안 된다. 그래서 줄마다 고정 접두사를 붙이고, 블록에서도 🆔 뒤에 둔다.
  */
 export function contextLines(c: TaskContext): string[] {
-  const out = [c.heading ? `📄 ${c.note} › ${c.heading}` : `📄 ${c.note}`];
-  if (c.parent) out.push(`↑ ${c.parent}`);
-  for (const k of c.children ?? []) out.push(`↓ ${k}`);
+  const h = noHtml;
+  const out = [c.heading ? `📄 ${h(c.note)} › ${h(c.heading)}` : `📄 ${h(c.note)}`];
+  if (c.parent) out.push(`↑ ${h(c.parent)}`);
+  for (const k of c.children ?? []) out.push(`↓ ${h(k)}`);
   return out;
+}
+
+/**
+ * `<` `>` 를 전각 `＜` `＞` 로 (0.15.1).
+ *
+ * ⛔ **GCal 은 설명을 HTML 로 그린다.** 노트 본문에 적힌 `</div>` 가 하위 항목으로 실리자 GCal 웹에서
+ * 그 일정의 상세 창이 열리지 않았다(2026-12-14 ob_Moon `MLyBww`). `&lt;` 로 이스케이프하지 않은 이유:
+ * 설명을 HTML 로 그리는지는 클라이언트(웹 · Android · iOS)마다 달라 어떤 곳에선 `&lt;` 가 글자 그대로
+ * 보인다. 비슷하게 생긴 글자로 바꾸면 어디서든 같게 보인다. 사용자 메모(마커 위)는 건드리지 않는다.
+ */
+export function noHtml(s: string): string {
+  return s.replace(/</g, "＜").replace(/>/g, "＞");
 }

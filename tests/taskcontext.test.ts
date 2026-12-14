@@ -112,6 +112,14 @@ const codec = (over: Partial<PluginSettings> = {}) => ({ settings: settings(over
     "lines: 어떤 줄도 📁/🆔 로 시작하지 않는다"
   );
 
+  // ── HTML 태그 무력화(0.15.1) — GCal 은 설명을 HTML 로 그린다
+  eq(
+    contextLines({ note: "a<b>", heading: "<h>", parent: "x </div> y", children: ["짝 없는 `</div>` 를 못 잡음"] }),
+    ["📄 a＜b＞ › ＜h＞", "↑ x ＜/div＞ y", "↓ 짝 없는 `＜/div＞` 를 못 잡음"],
+    "lines: < > 는 전각으로"
+  );
+  ok(!/[<>]/.test(noteBlock(codec(), "kid001", { ...t, ctx: { note: "n", children: ["</div>"] } })), "block: 맥락에 < > 없음");
+
   // ── 🆔 회수(Claude 커넥터 이동)와 공존
   {
     const evil: any = { ...t, ctx: { note: "n", parent: "🆔 other1", children: ["🆔 other2"] } };
